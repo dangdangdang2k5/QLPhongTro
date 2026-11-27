@@ -1,10 +1,36 @@
+const fs = require('fs');
 const PDFDocument = require('pdfkit');
 const { pool } = require('../config/database');
 const BillingService = require('../services/billingService');
 
+const FONT_CANDIDATES = [
+    { regular: '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', bold: '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' },
+    { regular: 'C:\\Windows\\Fonts\\arial.ttf', bold: 'C:\\Windows\\Fonts\\arialbd.ttf' }
+];
+
+function findUnicodeFonts() {
+    for (const pair of FONT_CANDIDATES) {
+        if (fs.existsSync(pair.regular)) {
+            return {
+                regular: pair.regular,
+                bold: fs.existsSync(pair.bold) ? pair.bold : pair.regular
+            };
+        }
+    }
+    return null;
+}
+
+function stripVietnameseTones(str) {
+    return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D');
+}
+
 class ReportController {
     /**
-     * Xuất hóa đơn ra định dạng PDF
+     * Xuất hóa đơn ra định dạng PDF (Hỗ trợ đầy đủ tiếng Việt có dấu Unicode)
      */
     static async exportInvoicePdf(req, res, next) {
         try {
@@ -27,47 +53,57 @@ class ReportController {
             const doc = new PDFDocument({ margin: 50, size: 'A4' });
             res.setHeader('Content-Type', 'application/pdf');
             res.setHeader('Content-Disposition', `inline; filename=HoaDon_${invoice.invoice_code}.pdf`);
-
             doc.pipe(res);
 
+            const unicodeFonts = findUnicodeFonts();
+            const hasUnicode = Boolean(unicodeFonts);
+            if (hasUnicode) {
+                doc.registerFont('Regular', unicodeFonts.regular);
+                doc.registerFont('Bold', unicodeFonts.bold);
+            }
+            const t = (text) => (hasUnicode ? String(text || '') : stripVietnameseTones(text));
+            const useRegular = () => doc.font(hasUnicode ? 'Regular' : 'Helvetica');
+            const useBold = () => doc.font(hasUnicode ? 'Bold' : 'Helvetica-Bold');
+
             // Header
-            doc.fontSize(22).text('HOA DON TIEN PHONG TRO', { align: 'center', bold: true });
+            useBold().fontSize(20).text(t('HÓA ĐƠN TIỀN PHÒNG TRỌ'), { align: 'center' });
             doc.moveDown(0.5);
-            doc.fontSize(12).text(`Ma hoa don: ${invoice.invoice_code}`, { align: 'center' });
-            doc.text(`Ky thanh toan: Thang ${invoice.payment_month}/${invoice.payment_year}`, { align: 'center' });
+            useRegular().fontSize(12).text(t(`Mã hóa đơn: ${invoice.invoice_code}`), { align: 'center' });
+            doc.text(t(`Kỳ thanh toán: Tháng ${invoice.payment_month}/${invoice.payment_year}`), { align: 'center' });
             doc.moveDown(1.5);
 
             // Thông tin phòng & khách thuê
-            doc.fontSize(14).text(`Phong: ${invoice.room_number}`, { bold: true });
+            useBold().fontSize(14).text(t(`Phòng: ${invoice.room_number}`));
+            useRegular().fontSize(11);
             if (invoice.tenant_name) {
-                doc.fontSize(11).text(`Khach thue: ${invoice.tenant_name} - SĐT: ${invoice.tenant_phone || 'N/A'}`);
+                doc.text(t(`Khách thuê: ${invoice.tenant_name} - SĐT: ${invoice.tenant_phone || 'N/A'}`));
             }
-            doc.fontSize(11).text(`Trang thai: ${invoice.status}`);
+            doc.text(t(`Trạng thái: ${invoice.status}`));
             doc.moveDown(1);
 
             // Bảng chi tiết
-            doc.fontSize(12).text('CHI TIET CAC KHOAN PHI:', { underline: true });
+            useBold().fontSize(12).text(t('CHI TIẾT CÁC KHOẢN PHÍ:'), { underline: true });
             doc.moveDown(0.5);
 
-            doc.fontSize(11);
+            useRegular().fontSize(11);
             items.forEach((item, index) => {
-                const line = `${index + 1}. ${item.item_name}: ${BillingService.formatCurrency(item.amount)}`;
-                doc.text(line);
+                doc.text(t(`${index + 1}. ${item.item_name}: ${BillingService.formatCurrency(item.amount)}`));
             });
 
             doc.moveDown(1);
-            doc.fontSize(14).text(`TONG CONG: ${BillingService.formatCurrency(invoice.total_amount)}`, { bold: true });
+            useBold().fontSize(14).text(t(`TỔNG CỘNG: ${BillingService.formatCurrency(invoice.total_amount)}`));
             doc.moveDown(1.5);
 
             // Thông tin ngân hàng
-            doc.fontSize(10).text('THONG TIN CHUYEN KHOAN (MB BANK):', { bold: true });
-            doc.text(`Ngan hang: ${process.env.BANK_NAME || 'MB Bank'}`);
-            doc.text(`So tai khoan: ${process.env.BANK_ACCOUNT || '0942216511'}`);
-            doc.text(`Chu tai khoan: ${process.env.BANK_ACCOUNT_NAME || 'HOANG MINH DANG'}`);
-            doc.text(`Noi dung: TIEN PHONG ${invoice.room_id} THANG ${invoice.payment_month}/${invoice.payment_year}`);
+            useBold().fontSize(10).text(t('THÔNG TIN CHUYỂN KHOẢN (MB BANK):'));
+            useRegular().fontSize(10);
+            doc.text(t(`Ngân hàng: ${process.env.BANK_NAME || 'MB Bank'}`));
+            doc.text(t(`Số tài khoản: ${process.env.BANK_ACCOUNT || '0942216511'}`));
+            doc.text(t(`Chủ tài khoản: ${process.env.BANK_ACCOUNT_NAME || 'HOANG MINH DANG'}`));
+            doc.text(t(`Nội dung: TIEN PHONG ${invoice.room_id} THANG ${invoice.payment_month}/${invoice.payment_year}`));
             doc.moveDown(2);
 
-            doc.fontSize(9).text('Cam on quy khach da thanh toan dung han!', { align: 'center', italic: true });
+            useRegular().fontSize(9).text(t('Cảm ơn quý khách đã thanh toán đúng hạn!'), { align: 'center' });
 
             doc.end();
         } catch (err) {

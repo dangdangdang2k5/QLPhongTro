@@ -7,6 +7,9 @@ require('dotenv').config();
 
 const { testConnection } = require('./config/database');
 const BillingService = require('./services/billingService');
+const TelegramService = require('./services/telegramService');
+const TelegramBotHandler = require('./services/telegramBotHandler');
+const SchedulerService = require('./services/schedulerService');
 const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const tenantRoutes = require('./routes/tenantRoutes');
@@ -91,6 +94,9 @@ async function startServer() {
         console.log(`👉 Trang khách thuê:            http://localhost:${PORT}/login`);
         console.log(`👉 Trang quản trị Admin:        http://localhost:${PORT}/admin/login`);
         console.log(`======================================================\n`);
+
+        TelegramService.startPolling((update) => TelegramBotHandler.handleUpdate(update));
+        SchedulerService.start();
     });
 }
 

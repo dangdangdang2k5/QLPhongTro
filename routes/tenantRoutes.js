@@ -5,7 +5,7 @@ const { requireAuth, requireRoomOwnerOrAdmin } = require('../middlewares/authMid
 const InvoiceController = require('../controllers/invoiceController');
 const PaymentController = require('../controllers/paymentController');
 const ReportController = require('../controllers/reportController');
-const TelegramService = require('../services/telegramService');
+const TelegramBotHandler = require('../services/telegramBotHandler');
 const BillingService = require('../services/billingService');
 
 /**
@@ -57,24 +57,11 @@ router.get('/payment/:roomId', requireAuth, requireRoomOwnerOrAdmin, PaymentCont
 router.post('/payment/:invoiceId/confirm', requireAuth, PaymentController.confirmPayment);
 
 /**
- * Endpoint Webhook Telegram Bot (Xử lý khi khách/chủ trọ gửi /start để lấy Chat ID)
+ * Endpoint Webhook Telegram Bot (Xử lý lệnh & nút bấm 1-chạm)
  */
 router.post('/telegram/webhook', async (req, res) => {
     try {
-        const data = req.body || {};
-        const message = data.message || data.edited_message;
-
-        if (message && message.chat && message.chat.id) {
-            const chatId = message.chat.id;
-            const replyText = 
-                `🏠 <b>QLPhongTro PRO Bot</b>\n\n` +
-                `Kết nối thành công!\n\n` +
-                `Chat ID của bạn:\n` +
-                `<code>${chatId}</code>\n\n` +
-                `<i>(Hãy copy số Chat ID này và dán vào ADMIN_TELEGRAM_CHAT_ID trong file .env trên máy chủ VPS nhé!)</i>`;
-
-            await TelegramService.sendTelegramMessage(chatId, replyText);
-        }
+        await TelegramBotHandler.handleUpdate(req.body);
     } catch (err) {
         console.error('[Telegram Webhook Error]:', err.message);
     }

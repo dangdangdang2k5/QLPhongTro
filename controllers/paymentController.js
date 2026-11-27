@@ -77,7 +77,7 @@ class PaymentController {
 
             const invoice = invoices[0];
 
-            if (invoice.status === 'UNPAID') {
+            if (invoice.status === 'UNPAID' || invoice.status === 'OVERDUE') {
                 // 1. Cập nhật trạng thái hóa đơn sang PENDING
                 await conn.query('UPDATE invoices SET status = "PENDING", updated_at = NOW() WHERE id = ?', [invoiceId]);
 
@@ -87,7 +87,7 @@ class PaymentController {
                     VALUES (?, ?, 'VIETQR_MB', 'PENDING', NOW(), ?)
                 `, [invoiceId, invoice.total_amount, 'Khách thuê xác nhận đã chuyển khoản thành công']);
 
-                // 3. Gửi thông báo Telegram tức thì cho Admin
+                // 3. Gửi thông báo Telegram tức thì cho Admin kèm nút duyệt 1-chạm
                 const adminChatId = process.env.ADMIN_TELEGRAM_CHAT_ID;
                 if (adminChatId) {
                     const formattedAmount = BillingService.formatCurrency(invoice.total_amount);
@@ -96,18 +96,27 @@ class PaymentController {
                     const adminDashboardUrl = `${appUrl}/admin/dashboard`;
 
                     const tgMessage = 
-                        `🔔 <b>THÔNG BÁO CHUYỂN KHOẢN MỚI (QLPhongTro PRO)</b>\n\n` +
+                        `🔔 <b>YÊU CẦU XÁC NHẬN THANH TOÁN</b>\n` +
+                        `━━━━━━━━━━━━━━━━━━━\n` +
                         `🏠 <b>Phòng:</b> ${invoice.room_number}\n` +
-                        `💰 <b>Số tiền:</b> ${formattedAmount}\n` +
                         `📅 <b>Kỳ:</b> Tháng ${invoice.payment_month}/${invoice.payment_year}\n` +
-                        `📝 <b>Nội dung CK:</b> <code>${transferMsg}</code>\n\n` +
-                        `⚡ <i>Khách thuê đã bấm 'Tôi đã chuyển khoản'. Vui lòng kiểm tra tài khoản MB Bank và duyệt thanh toán!</i>`;
+                        `💰 <b>Số tiền:</b> ${formattedAmount}\n` +
+                        `📝 <b>Nội dung CK:</b> <code>${transferMsg}</code>\n` +
+                        `━━━━━━━━━━━━━━━━━━━\n` +
+                        `👇 <i>Bấm nút bên dưới để duyệt nhanh hoặc từ chối:</i>`;
 
-                    await TelegramService.sendTelegramMessageWithButton(
+                    await TelegramService.sendTelegramMessageWithKeyboard(
                         adminChatId,
                         tgMessage,
-                        '🔍 Mở Dashboard Duyệt',
-                        adminDashboardUrl
+                        [
+                            [
+                                { text: '✅ Duyệt ĐÃ THU', callback_data: `approve_inv_${invoice.id}` },
+                                { text: '❌ Báo Sai Số Tiền', callback_data: `reject_inv_${invoice.id}` }
+                            ],
+                            [
+                                { text: '🔍 Mở Dashboard Web', url: adminDashboardUrl }
+                            ]
+                        ]
                     );
                 }
             }
