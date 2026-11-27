@@ -3,6 +3,7 @@ const router = express.Router();
 const { requireAdmin } = require('../middlewares/authMiddleware');
 const DashboardController = require('../controllers/dashboardController');
 const RoomController = require('../controllers/roomController');
+const TenantController = require('../controllers/tenantController');
 const InvoiceController = require('../controllers/invoiceController');
 const PaymentController = require('../controllers/paymentController');
 const ReportController = require('../controllers/reportController');
@@ -18,6 +19,13 @@ router.get('/dashboard', DashboardController.showDashboard);
 router.get('/rooms', RoomController.listRooms);
 router.post('/rooms', RoomController.createRoom);
 router.post('/rooms/:id/update', RoomController.updateRoom);
+
+// Quản lý khách thuê
+router.get('/tenants', TenantController.listTenants);
+router.post('/tenants', TenantController.createTenant);
+router.post('/tenants/delete-all', TenantController.deleteAllTenants);
+router.post('/tenants/:id/update', TenantController.updateTenant);
+router.post('/tenants/:id/delete', TenantController.deleteTenant);
 
 // Quản lý hóa đơn
 router.get('/invoices', InvoiceController.listInvoices);

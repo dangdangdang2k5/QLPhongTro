@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/script.js" defer></script>
+    <style>
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal-card {
+            background: #fff;
+            border-radius: 14px;
+            max-width: 460px;
+            width: 100%;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <!-- Top Navbar -->
+        <header class="admin-navbar">
+            <div>
+                <h1 style="font-size: 1.35rem; font-weight: 800; color: var(--text-main);">
+                    👥 QUẢN LÝ KHÁCH THUÊ
+                </h1>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+                    Thêm khách mới, cấp tài khoản/mật khẩu và gán phòng trọ
+                </p>
+            </div>
+            <nav class="admin-nav-links">
+                <a href="/admin/dashboard" class="admin-nav-link">Dashboard</a>
+                <a href="/admin/rooms" class="admin-nav-link">Quản Lý Phòng</a>
+                <a href="/admin/tenants" class="admin-nav-link active">Khách Thuê</a>
+                <a href="/admin/invoices" class="admin-nav-link">Hóa Đơn</a>
+                <a href="/admin/logout" class="btn-logout" style="background: #fee2e2; color: #b91c1c; text-decoration: none; padding: 6px 14px; border-radius: 6px; font-weight: 600; font-size: 0.85rem;">
+                    Đăng xuất 🚪
+                </a>
+            </nav>
+        </header>
+
+        <% if (error) { %>
+            <div class="alert-error" style="margin-bottom: 16px;">❌ <%= error %></div>
+        <% } %>
+
+        <% if (msg === 'created') { %>
+            <div class="notice-box notice-paid" style="margin-bottom: 16px;">
+                ✅ Đã thêm khách thuê <strong><%= createdUser %></strong> thành công! (Mật khẩu mặc định nếu không đổi: <code><%= defaultPassword %></code>)
+            </div>
+        <% } else if (msg === 'updated') { %>
+            <div class="notice-box notice-paid" style="margin-bottom: 16px;">
+                ✅ Đã cập nhật thông tin & tài khoản/mật khẩu khách thuê thành công!
+            </div>
+        <% } else if (msg === 'deleted') { %>
+            <div class="notice-box notice-paid" style="margin-bottom: 16px;">
+                🗑️ Đã xóa khách thuê và chuyển phòng liên quan về trạng thái Trống.
+            </div>
+        <% } else if (msg === 'cleared') { %>
+            <div class="notice-box notice-paid" style="margin-bottom: 16px;">
+                🧹 Đã xóa toàn bộ khách thuê và đặt tất cả phòng về trạng thái Trống để sẵn sàng demo từ đầu!
+            </div>
+        <% } %>
+
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px; align-items: start;">
+            <!-- Cột trái: Form Thêm Khách Thuê Mới -->
+            <div class="card">
+                <h2 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 14px;">➕ Thêm Khách Thuê Mới</h2>
+                <form method="POST" action="/admin/tenants">
+                    <div class="form-group">
+                        <label for="username" class="form-label">Tài khoản đăng nhập:</label>
+                        <input type="text" id="username" name="username" class="form-input" value="<%= suggestedUsername %>" required>
+                        <small style="color: var(--text-muted); font-size: 0.78rem;">Gợi ý tự động: <code><%= suggestedUsername %></code> (có thể sửa)</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password" class="form-label">Mật khẩu:</label>
+                        <input type="text" id="password" name="password" class="form-input" value="<%= defaultPassword %>" required>
+                        <small style="color: var(--text-muted); font-size: 0.78rem;">Mặc định: <code><%= defaultPassword %></code></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="full_name" class="form-label">Họ và tên khách:</label>
+                        <input type="text" id="full_name" name="full_name" class="form-input" placeholder="Ví dụ: Nguyễn Văn A" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phone" class="form-label">Số điện thoại (Tùy chọn):</label>
+                        <input type="text" id="phone" name="phone" class="form-input" placeholder="09xxxxxxxx">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="room_id" class="form-label">Gán vào phòng (Tùy chọn):</label>
+                        <select id="room_id" name="room_id" class="form-input">
+                            <option value="">-- Chưa gán phòng --</option>
+                            <% rooms.forEach(r => { %>
+                                <option value="<%= r.id %>">
+                                    <%= r.room_number %> (<%= r.status === 'VACANT' ? 'Trống' : (r.status === 'OCCUPIED' ? 'Đang thuê' : 'Sửa chữa') %>)
+                                </option>
+                            <% }); %>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="margin-top: 10px;">
+                        TẠO KHÁCH THUÊ
+                    </button>
+                </form>
+            </div>
+
+            <!-- Cột phải: Bảng Danh Sách Khách Thuê -->
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                    <h2 style="font-size: 1.1rem; font-weight: 700;">Danh Sách Khách Thuê (<%= tenants.length %> khách)</h2>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <input type="text" id="searchTenant" class="form-input" style="max-width: 210px; padding: 6px 12px; font-size: 0.85rem;" 
+                               placeholder="🔍 Tìm khách thuê..." onkeyup="filterTable('searchTenant', 'tenantsTable')">
+                        <% if (tenants.length > 0) { %>
+                            <form method="POST" action="/admin/tenants/delete-all" id="deleteAllForm" style="margin: 0;">
+                                <button type="submit" class="btn" style="width: auto; padding: 7px 12px; font-size: 0.82rem; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;">
+                                    🧹 Xóa hết khách
+                                </button>
+                            </form>
+                        <% } %>
+                    </div>
+                </div>
+
+                <div class="data-table-wrapper">
+                    <table class="data-table" id="tenantsTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Tài Khoản</th>
+                                <th>Họ & Tên</th>
+                                <th>SĐT</th>
+                                <th>Phòng Đang Thuê</th>
+                                <th>Thao Tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (tenants.length === 0) { %>
+                                <tr>
+                                    <td colspan="6" style="text-align: center; padding: 28px; color: var(--text-muted);">
+                                        Chưa có khách thuê nào. Hãy dùng form bên trái để thêm <strong><%= suggestedUsername %></strong>!
+                                    </td>
+                                </tr>
+                            <% } %>
+                            <% tenants.forEach(t => { %>
+                            <tr>
+                                <td><strong>#<%= t.id %></strong></td>
+                                <td><code><%= t.username %></code></td>
+                                <td><strong><%= t.full_name %></strong></td>
+                                <td><%= t.phone || '—' %></td>
+                                <td>
+                                    <% if (t.room_number) { %>
+                                        <span class="status-badge status-paid"><%= t.room_number %></span>
+                                    <% } else { %>
+                                        <span class="status-badge status-pending">Chưa gán phòng</span>
+                                    <% } %>
+                                </td>
+                                <td style="display: flex; gap: 6px;">
+                                    <button type="button"
+                                            class="btn btn-primary btn-edit-tenant"
+                                            style="width: auto; padding: 6px 10px; font-size: 0.8rem;"
+                                            data-id="<%= t.id %>"
+                                            data-username="<%= t.username %>"
+                                            data-fullname="<%= t.full_name %>"
+                                            data-phone="<%= t.phone || '' %>"
+                                            data-roomid="<%= t.room_id || '' %>">
+                                        ✏️ Sửa TK/MK
+                                    </button>
+                                    <form method="POST" action="/admin/tenants/<%= t.id %>/delete" class="delete-tenant-form" style="margin: 0;">
+                                        <button type="submit" class="btn" style="width: auto; padding: 6px 10px; font-size: 0.8rem; background: #fee2e2; color: #b91c1c;">
+                                            🗑️
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <a href="/admin/dashboard">← Quay lại Dashboard</a>
+        </footer>
+    </div>
+
+    <!-- Modal Sửa Tài Khoản / Mật Khẩu Khách Thuê -->
+    <div id="editTenantModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <h3 style="font-size: 1.1rem; font-weight: 800; margin: 0;">✏️ Sửa Tài Khoản & Mật Khẩu</h3>
+                <button type="button" id="closeEditModal" style="background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--text-muted);">✕</button>
+            </div>
+            <form method="POST" id="editTenantForm" action="">
+                <div class="form-group">
+                    <label for="edit_username" class="form-label">Tài khoản đăng nhập:</label>
+                    <input type="text" id="edit_username" name="username" class="form-input" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_password" class="form-label">Mật khẩu mới:</label>
+                    <input type="text" id="edit_password" name="password" class="form-input" placeholder="Để trống nếu giữ nguyên mật khẩu cũ">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_full_name" class="form-label">Họ và tên:</label>
+                    <input type="text" id="edit_full_name" name="full_name" class="form-input" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_phone" class="form-label">Số điện thoại:</label>
+                    <input type="text" id="edit_phone" name="phone" class="form-input">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_room_id" class="form-label">Phòng đang thuê:</label>
+                    <select id="edit_room_id" name="room_id" class="form-input">
+                        <option value="">-- Chưa gán phòng --</option>
+                        <% rooms.forEach(r => { %>
+                            <option value="<%= r.id %>"><%= r.room_number %></option>
+                        <% }); %>
+                    </select>
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 14px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">💾 LƯU THAY ĐỔI</button>
+                    <button type="button" id="cancelEditModal" class="btn" style="flex: 1; background: #e2e8f0; color: #334155;">Hủy</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const modal = document.getElementById('editTenantModal');
+            const form = document.getElementById('editTenantForm');
+            const inputUser = document.getElementById('edit_username');
+            const inputPass = document.getElementById('edit_password');
+            const inputName = document.getElementById('edit_full_name');
+            const inputPhone = document.getElementById('edit_phone');
+            const selectRoom = document.getElementById('edit_room_id');
+
+            document.querySelectorAll('.btn-edit-tenant').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    form.action = `/admin/tenants/${id}/update`;
+                    inputUser.value = btn.dataset.username || '';
+                    inputPass.value = '';
+                    inputName.value = btn.dataset.fullname || '';
+                    inputPhone.value = btn.dataset.phone || '';
+                    selectRoom.value = btn.dataset.roomid || '';
+                    modal.classList.add('open');
+                });
+            });
+
+            function closeModal() {
+                modal.classList.remove('open');
+            }
+
+            document.getElementById('closeEditModal').addEventListener('click', closeModal);
+            document.getElementById('cancelEditModal').addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+
+            document.querySelectorAll('.delete-tenant-form').forEach(f => {
+                f.addEventListener('submit', (e) => {
+                    if (!confirm('Xóa khách thuê này và đưa phòng về trạng thái Trống?')) {
+                        e.preventDefault();
+                    }
+                });
+            });
+
+            const deleteAllForm = document.getElementById('deleteAllForm');
+            if (deleteAllForm) {
+                deleteAllForm.addEventListener('submit', (e) => {
+                    if (!confirm('Xóa TOÀN BỘ khách thuê hiện tại và đặt tất cả phòng về trạng thái Trống?')) {
+                        e.preventDefault();
+                    }
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
