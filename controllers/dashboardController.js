@@ -128,6 +128,36 @@ class DashboardController {
             next(err);
         }
     }
+
+    /**
+     * Reset toàn bộ dữ liệu demo (hóa đơn, thanh toán, thông báo, khách thuê) về 0
+     */
+    static async resetAllData(req, res, next) {
+        const conn = await pool.getConnection();
+        try {
+            await conn.beginTransaction();
+
+            await conn.query('DELETE FROM payments');
+            await conn.query('DELETE FROM invoice_items');
+            await conn.query('DELETE FROM notifications');
+            await conn.query('DELETE FROM invoices');
+            await conn.query("UPDATE rooms SET current_tenant_id = NULL, status = 'VACANT'");
+            await conn.query("DELETE FROM users WHERE role = 'TENANT'");
+
+            await conn.query(
+                'INSERT INTO audit_logs (user_id, action, details, ip_address) VALUES (?, ?, ?, ?)',
+                [req.session.user.id, 'RESET_ALL_DATA', JSON.stringify({ note: 'Admin reset toàn bộ dữ liệu về 0' }), req.ip]
+            );
+
+            await conn.commit();
+            res.redirect('/admin/dashboard?tg_status=reset_success');
+        } catch (err) {
+            await conn.rollback();
+            next(err);
+        } finally {
+            conn.release();
+        }
+    }
 }
 
 module.exports = DashboardController;

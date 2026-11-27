@@ -14,6 +14,7 @@ router.use(requireAdmin);
 // Dashboard
 router.get('/', (req, res) => res.redirect('/admin/dashboard'));
 router.get('/dashboard', DashboardController.showDashboard);
+router.post('/reset-all', DashboardController.resetAllData);
 
 // Quản lý phòng
 router.get('/rooms', RoomController.listRooms);

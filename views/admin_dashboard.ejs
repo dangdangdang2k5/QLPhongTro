@@ -48,7 +48,20 @@
             <div class="alert-error" style="margin-bottom: 20px;">
                 ⚠️ <strong>Chưa cấu hình ADMIN_TELEGRAM_CHAT_ID!</strong> Hãy nhắn tin <code>/start</code> cho bot để lấy Chat ID.
             </div>
+        <% } else if (tg_status === 'reset_success') { %>
+            <div class="notice-box notice-paid" style="margin-bottom: 20px;">
+                🧹 <strong>Đã Reset toàn bộ dữ liệu về 0!</strong> Toàn bộ hóa đơn, công nợ, giao dịch và khách thuê đã được xóa sạch để bạn demo từ đầu.
+            </div>
         <% } %>
+
+        <!-- Thanh công cụ Reset nhanh dữ liệu Demo -->
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+            <form method="POST" action="/admin/reset-all" id="resetAllForm" style="margin: 0;">
+                <button type="submit" class="btn" style="width: auto; padding: 8px 14px; font-size: 0.85rem; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 700;">
+                    🔄 Reset Toàn Bộ Dữ Liệu (Về 0)
+                </button>
+            </form>
+        </div>
 
         <!-- SECTION 1: KPI CARDS -->
         <section class="kpi-grid">
@@ -307,6 +320,15 @@
                 }
             }
         });
+
+        const resetAllForm = document.getElementById('resetAllForm');
+        if (resetAllForm) {
+            resetAllForm.addEventListener('submit', (e) => {
+                if (!confirm('Xác nhận RESET TOÀN BỘ dữ liệu?\n\nToàn bộ hóa đơn, tiền đã thu/công nợ, lịch sử thanh toán và khách thuê sẽ bị xóa về 0 để demo lại từ đầu!')) {
+                    e.preventDefault();
+                }
+            });
+        }
     </script>
 </body>
 </html>
