@@ -105,7 +105,13 @@
                                         <span class="status-badge status-unpaid">Sửa chữa</span>
                                     <% } %>
                                 </td>
-                                <td><%= room.tenant_name ? `${room.tenant_name} (${room.tenant_phone || ''})` : '<em>Chưa gán</em>' %></td>
+                                <td>
+                                    <% if (room.tenant_name) { %>
+                                        <%= room.tenant_name %><% if (room.tenant_phone && String(room.tenant_phone).trim()) { %> (<%= room.tenant_phone %>)<% } %>
+                                    <% } else { %>
+                                        <em style="color: var(--text-muted);">Chưa gán</em>
+                                    <% } %>
+                                </td>
                                 <td>
                                     <a href="/admin/room/<%= room.id %>" class="btn btn-primary" style="width: auto; padding: 6px 10px; font-size: 0.8rem;">
                                         ✏️ Hóa đơn
